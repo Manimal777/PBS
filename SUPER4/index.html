@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Super 4 Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout (same as the DDM calculator): two columns on wide screens — the setup (inputs) on the left, the read (results) on the right.
+   Phones stack them and pin the four headline numbers to a bar at the bottom. */
+:root{
+  --bg:#eef1ee;        /* page: grey with a faint felt-green bias */
+  --surface:#ffffff;
+  --sunk:#e3e8e4;
+  --ink:#16231d;
+  --muted:#5b6a63;
+  --line:#cfd8d2;
+  --accent:#1e6b4c;    /* felt green, used for controls and focus */
+  --accent-ink:#ffffff;
+  --gain:#1d6fa5;      /* chart: hands that make money */
+  --loss:#d0702c;      /* chart: hands that cost money */
+  --warn:#9a5b00;
+  --display:'Big Shoulders Display','Arial Narrow',Impact,sans-serif;
+  --body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1512;--surface:#16201b;--sunk:#1d2a24;--ink:#e4ece7;--muted:#90a39a;--line:#2b3a33;
+  --accent:#4fae86;--accent-ink:#08130e;--gain:#4a9ad4;--loss:#c46e2c;--warn:#e0a54a;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1512;--surface:#16201b;--sunk:#1d2a24;--ink:#e4ece7;--muted:#90a39a;--line:#2b3a33;
+  --accent:#4fae86;--accent-ink:#08130e;--gain:#4a9ad4;--loss:#c46e2c;--warn:#e0a54a;color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);padding:0 16px;-webkit-text-size-adjust:100%}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 96px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:18px}
+h1{font:800 clamp(30px,5vw,44px)/1 var(--display);letter-spacing:.01em;margin:0;text-transform:uppercase}
+header p{margin:0;color:var(--muted);font-size:13px;max-width:52ch}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* ---- setup ---- */
+.setup{display:flex;flex-direction:column;gap:14px}
+fieldset{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:0;padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+legend{font:600 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:0 6px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.f>label,.lab{font-size:14px}
+.hint{font-size:12px;color:var(--muted);line-height:1.4}
+select,input[type=number]{font:500 14px var(--mono);color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0}
+input[type=number]{width:96px;text-align:right}
+input[type=number].sm{width:68px}
+select{width:100%}
+.seg{display:flex;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;color:var(--ink);font:500 13px var(--body);padding:7px 6px;border-radius:6px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;flex-wrap:wrap}
+.check input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.inline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.ramp{display:flex;flex-direction:column;gap:6px}
+.rrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto auto;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.rrow select{font-size:13px;padding:7px 6px}
+.rrow input{width:100%}
+.rrow .x{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:4px 6px;border-radius:6px}
+.rrow .x:hover{background:var(--sunk);color:var(--ink)}
+.base{font-size:13px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 12px var(--mono);padding:5px 9px;border-radius:999px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.add{align-self:flex-start;border:1px dashed var(--line);background:transparent;color:var(--accent);font:600 13px var(--body);padding:6px 10px;border-radius:7px;cursor:pointer}
+
+/* ---- the read ---- */
+.read{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.panel h2{font:600 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.head{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.head>div{background:var(--surface);padding:14px 14px 12px;min-width:0}
+.k{font:600 11px/1.2 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.big{font:800 clamp(30px,4.2vw,42px)/1.05 var(--display);margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{font:400 12px/1.35 var(--mono);color:var(--muted);margin-top:4px}
+@media (max-width:560px){.head{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:640px){.cols{grid-template-columns:minmax(0,1fr)}}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;font-size:14px}
+dt{color:var(--muted)}
+dd{margin:0;font:500 14px var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.status{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--body);padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
+.status.bad{color:var(--warn);border-color:var(--warn)}
+.hint.warn{color:var(--warn);font-weight:600}
+.prun{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px}
+.pbtn{border:0;background:var(--accent);color:var(--accent-ink);font:600 14px var(--body);padding:9px 14px;border-radius:8px;cursor:pointer}
+.pbtn:disabled{opacity:.6;cursor:progress}
+.pbadge{font:600 11px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:4px 8px}
+.note{font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.note b{color:var(--ink);font-weight:600}
+
+/* chart */
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .tick{font:400 11px var(--mono);fill:var(--muted)}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .zero{stroke:var(--muted);stroke-width:1}
+.chart .gain{fill:var(--gain)} .chart .loss{fill:var(--loss)}
+.chart .hit{fill:transparent;cursor:crosshair}
+.chart .hit:hover+.bar,.chart .bar.on{opacity:.75}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font:400 12px/1.45 var(--mono);padding:7px 9px;border-radius:7px;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-8px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+details{margin-top:10px;font-size:13px}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.tbl{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font:400 12.5px var(--mono);font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+.loading{padding:40px 16px;text-align:center;color:var(--muted)}
+.dock{display:none}
+@media (max-width:860px){
+  .dock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:5;
+    background:var(--surface);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));gap:6px}
+  .dock div{min-width:0;text-align:center}
+  .dock .v{font:800 20px/1.1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .dock .k{font-size:9.5px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><a href="../" style="font-size:13px;color:var(--accent);text-decoration:none;font-weight:600">← All games</a><h1 style="margin-top:4px">Super 4 Progressive Calculator</h1></div>
+    <p>Super 4 progressive side bet on standard blackjack, heads-up, Hi-Lo exact true count. Enter the rules and the jackpot meters you see; every figure includes the blackjack you play underneath.</p>
+  </header>
+
+  <div class="grid">
+    <!-- ================= SETUP ================= -->
+    <form class="setup" id="setup" autocomplete="off" onsubmit="return false">
+      <fieldset>
+        <legend>Blackjack rules</legend>
+        <div class="lab">Decks</div>
+        <div class="seg" role="group" aria-label="Decks" id="decks">
+          <button type="button" data-v="6">6</button>
+          <button type="button" data-v="8">8</button>
+        </div>
+        <div class="lab">Dealer on soft 17</div>
+        <div class="seg" role="group" aria-label="Dealer soft 17" id="h17">
+          <button type="button" data-v="0">Stands</button>
+          <button type="button" data-v="1">Hits</button>
+        </div>
+        <div class="lab">Blackjack pays</div>
+        <div class="seg" role="group" aria-label="Blackjack payout" id="bjp">
+          <button type="button" data-v="32">3:2</button>
+          <button type="button" data-v="65">6:5</button>
+        </div>
+        <label class="check"><input type="checkbox" id="das"> Double after split</label>
+        <label class="check"><input type="checkbox" id="ls"> Late surrender</label>
+        <div class="f"><label for="pen">Penetration (% dealt)</label><input type="number" id="pen" step="0.5"></div>
+        <input type="range" id="penr" step="0.5" aria-label="Penetration slider">
+        <div class="hint" id="penhint"></div>
+        <div class="hint">Also assumed: dealer peeks for blackjack, double on any two cards, split to 4 hands, split aces get one card and can't be resplit. Basic strategy for these rules, no deviations or insurance. <span id="he"></span></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Super 4 jackpots</legend>
+        <div class="lab">Paytable</div>
+        <div class="seg" role="group" aria-label="Super 4 paytable" id="ver">
+          <button type="button" data-v="stax">STAX · 4 meters</button>
+          <button type="button" data-v="v1">V1</button>
+          <button type="button" data-v="v2">V2</button>
+        </div>
+        <div class="hint" id="verhint"></div>
+        <div id="m-stax">
+          <div class="f"><label for="mh">Heart meter · three of a kind ($)</label><input type="number" id="mh" min="0" step="50"></div>
+          <div class="f"><label for="md">Diamond meter · straight ($)</label><input type="number" id="md" min="0" step="50"></div>
+          <div class="f"><label for="ms">Star meter · royal in diamonds ($)</label><input type="number" id="ms" min="0" step="1000"></div>
+          <div class="f"><label for="mp">Spade meter · other royals ($)</label><input type="number" id="mp" min="0" step="1000"></div>
+          <div class="f"><label for="mx">Must-hit jackpot, extra return (%)</label><input type="number" id="mx" min="0" step="0.5"></div>
+          <div class="hint">The must-hit-by-$500 jackpot is drawn at random, so its value is whatever share of each bet funds it. The casino doesn't publish that; leave it at 0 unless you know it.</div>
+        </div>
+        <div id="m-v">
+          <div class="f"><label for="mr">Royal meter ($)</label><input type="number" id="mr" min="0" step="10000"></div>
+          <div class="hint">A royal in diamonds pays the whole meter; a royal in another suit pays 10% of it.</div>
+        </div>
+        <div class="f"><label for="sbet">Side bet ($)</label><input type="number" id="sbet" min="1" step="1"></div>
+        <div class="hint" id="s4now"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>When you bet Super 4</legend>
+        <div class="seg" role="group" aria-label="When to bet Super 4" id="smode">
+          <button type="button" data-v="auto">Whenever it's +EV</button>
+          <button type="button" data-v="tc">At a true count</button>
+        </div>
+        <label class="check" id="stcrow">Bet Super 4 when TC ≥ <input type="number" class="sm" id="stc" step="0.5"></label>
+        <div class="hint" id="shint"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Main-bet ramp</legend>
+        <div class="chips" id="presets"></div>
+        <div class="base">Below the first step you bet <b>1 unit</b> on blackjack.</div>
+        <div class="ramp" id="ramp"></div>
+        <button type="button" class="add" id="addrow">+ Add a step</button>
+        <div class="hint">Steps are in exact true count (running count ÷ decks left). Each step applies at that count and above. Units are your base blackjack bet.</div>
+      </fieldset>
+
+      <fieldset>
+        <legend>When you play</legend>
+        <label class="check"><input type="checkbox" id="exit"> Leave when TC ≤ <input type="number" class="sm" id="exitv" step="0.5"></label>
+        <div class="inline" style="padding-left:26px">once <input type="number" class="sm" id="exita" step="0.5" aria-label="Decks dealt before the exit rule applies"> decks are dealt</div>
+        <label class="check" style="padding-left:26px"><input type="checkbox" id="exitbon"> but play out the shoe after <input type="number" class="sm" id="exitb" step="0.5" aria-label="Decks dealt after which you stop leaving"> decks dealt</label>
+        <label class="check"><input type="checkbox" id="wong"> Only play when TC ≥ <input type="number" class="sm" id="wongv" step="0.5"></label>
+        <div class="hint">The second option is back-counting: you watch the other hands. Results are then per round dealt, not per round played.</div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Money</legend>
+        <div class="f"><label for="unit">Base blackjack bet ($)</label><input type="number" id="unit" min="1" step="5"></div>
+        <div class="f"><label for="bank">Bankroll ($)</label><input type="number" id="bank" min="0" step="1000"></div>
+        <div class="f"><label for="hph">Rounds per hour</label><input type="number" id="hph" min="10" step="10"></div>
+        <div class="f"><label for="trip">Trip length (hours)</label><input type="number" id="trip" min="1" step="1"></div>
+      </fieldset>
+    </form>
+
+    <!-- ================= READ ================= -->
+    <section class="read" id="read" aria-live="polite">
+      <div class="loading" id="loading">Loading shoe data…</div>
+      <div id="out" hidden>
+        <div class="prun"><button type="button" class="pbtn" id="precise">Run precise simulation</button>
+          <span class="pbadge" id="pbadge" hidden>Precise</span><span class="hint" id="pstat"></span></div>
+        <div class="head" style="margin-bottom:14px">
+          <div><div class="k">Win rate</div><div class="big" id="o-u">–</div><div class="sub" id="o-u2">$ / 100 rounds</div></div>
+          <div><div class="k">Hourly</div><div class="big" id="o-hr">–</div><div class="sub" id="o-hr2"></div></div>
+          <div><div class="k">N₀</div><div class="big" id="o-n0">–</div><div class="sub" id="o-n02"></div></div>
+          <div><div class="k">Risk of ruin</div><div class="big" id="o-ror">–</div><div class="sub" id="o-ror2"></div></div>
+        </div>
+
+        <div class="cols">
+          <div class="panel">
+            <h2>Per 100 rounds</h2>
+            <dl>
+              <dt>Super 4</dt><dd id="d-side"></dd>
+              <dt>Blackjack main game</dt><dd id="d-main"></dd>
+              <dt><b>Net win rate</b></dt><dd id="d-u"></dd>
+              <dt>Standard deviation</dt><dd id="d-sd"></dd>
+              <dt>Desirability index (DI)</dt><dd id="d-di"></dd>
+              <dt>Super 4 placed on</dt><dd id="d-freq"></dd>
+              <dt>Super 4 edge when placed</dt><dd id="d-sedge"></dd>
+              <dt>Average blackjack bet</dt><dd id="d-avg"></dd>
+              <dt id="d-hpsk">Rounds played per shoe</dt><dd id="d-hps"></dd>
+              <dt>Shoes you leave early</dt><dd id="d-left"></dd>
+            </dl>
+          </div>
+          <div class="panel">
+            <h2>Bankroll</h2>
+            <dl>
+              <dt>Full Kelly bankroll</dt><dd id="b-kelly"></dd>
+              <dt>For 5% risk of ruin</dt><dd id="b-5"></dd>
+              <dt>For 2% risk of ruin</dt><dd id="b-2"></dd>
+              <dt>For 1% risk of ruin</dt><dd id="b-1"></dd>
+              <dt>Hours to N₀</dt><dd id="b-n0h"></dd>
+            </dl>
+            <p class="note">The royal jackpots are rare enough (about 1 in 600,000 rounds at a neutral count) that risk-of-ruin figures built on the standard deviation understate how lumpy the results are. Treat a big royal meter as a bonus, not as income.</p>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:14px">
+          <h2 id="t-h">Trip</h2>
+          <dl>
+            <dt>Expected result</dt><dd id="t-ev"></dd>
+            <dt>One standard deviation</dt><dd id="t-sd"></dd>
+            <dt>Chance of finishing the trip down</dt><dd id="t-down"></dd>
+            <dt>Trip bankroll, 95% sure to cover the worst dip</dt><dd id="t-95"></dd>
+            <dt>Trip bankroll, 99% sure</dt><dd id="t-99"></dd>
+          </dl>
+          <p class="note">Trip figures use a normal approximation.</p>
+        </div>
+
+        <div class="panel" style="margin-top:14px">
+          <h2>Where the money comes from</h2>
+          <div class="chart" id="chart"></div>
+          <div class="legend"><span><i style="background:var(--gain)"></i>counts that make money</span><span><i style="background:var(--loss)"></i>counts that cost money</span></div>
+          <p class="note" id="c-note"></p>
+          <details><summary>Table view</summary><div class="tbl" id="ctable"></div></details>
+        </div>
+
+        <p class="note" style="margin-top:14px"><b>How this works.</b> A standard blackjack simulator dealt about 1.2 billion rounds (6 decks) or 0.8 billion (8 decks) for each combination of the rules above (house edges match the published figures, for example 0.40% for 6 decks, stands on soft 17, double after split). At each true count (quarter-point steps), separately for each deck dealt, it recorded the main-bet result and the average cards left in the shoe. Super 4's results at each count were measured directly in another 6.6 billion rounds with real suited cards. Royals are too rare to measure that way, so their chances are worked out exactly from the average cards left at that count (the exact method matches the Wizard of Odds' fixed returns for V1, V2 and the STAX table to four decimals off the top). Super 4 mostly wins when the dealer has blackjack, which is exactly when your main bet loses, so the two bets offset each other a little; that link is included. The tables are replayed over 15,000 (6 decks) or 12,000 (8 decks) sampled shoes, cut at your penetration, with your ramp, Super 4 rule and exit applied. The ± after the win rate is one standard error. <b>Run precise simulation</b> deals fresh shoes for about five seconds. Not modelled: other players at the table, true-count rounding, playing deviations, insurance, and errors.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="dock" id="dock" aria-hidden="true">
+  <div><div class="k">$/100</div><div class="v" id="k-u">–</div></div>
+  <div><div class="k">$/hour</div><div class="v" id="k-hr">–</div></div>
+  <div><div class="k">N₀</div><div class="v" id="k-n0">–</div></div>
+  <div><div class="k">RoR</div><div class="v" id="k-ror">–</div></div>
+</div>
+
+<script>
+'use strict';
+/* ---------------- state ---------------- */
+const PEN={6:[50,93,83.3],8:[50,95,87.5]};
+const EXITA={6:2,8:2};
+const PRESETS=[
+  {name:'Flat', r:[]},
+  {name:'1-2-4-8', r:[[1,2],[2,4],[3,8]]},
+  {name:'1-2-4-8-12', r:[[1,2],[2,4],[3,8],[4,12]]},
+  {name:'1-4-8-12 from +2', r:[[2,4],[3,8],[4,12]]},
+  {name:'1-12', r:[[1,2],[2,4],[3,6],[4,8],[5,10],[6,12]]}];
+/* Super 4 pays per $5 bet, "for one": categories RF♦, RF, trips, straight, flush, two pair, one colour, pair, other dealer blackjack; then dealer ace up without blackjack */
+const VERTXT={stax:'STAX (Live! Maryland): flush $300, two pair $200, one colour $100, pair $50, other dealer blackjack $25, dealer ace up $10. Trips, straights and royals pay their meters.',
+  v1:'V1: trips $750, straight $500, flush $400, two pair $300, one colour $100, pair $75, other dealer blackjack $25. Royals pay the meter.',
+  v2:'V2: trips $750, straight $400, flush $300, two pair $200, one colour $100, pair $50, other dealer blackjack $25, dealer ace up $10. Royals pay the meter.'};
+const DEF={decks:6,h17:1,bjp:'32',das:true,ls:true,pen:83.3,ver:'stax',mh:1000,md:1000,ms:50000,mp:10000,mx:0,mr:400000,sbet:5,
+  smode:'auto',stc:4,ramp:[],exit:false,exitv:-1,exita:2,exitbon:false,exitb:4,wong:false,wongv:1,unit:15,bank:5000,hph:100,trip:10};
+let st=Object.assign({},DEF);
+try{const s=JSON.parse(localStorage.getItem('s4-calc')||'null'); if(s&&typeof s==='object') st=Object.assign(st,s);}catch(e){}
+const save=()=>{try{localStorage.setItem('s4-calc',JSON.stringify(st));}catch(e){}};
+
+/* ---------------- data ---------------- */
+let DATA=null, STRAT=null; const PATH={};
+async function load(){
+  const res=await fetch('s4-data.json?v=1',{cache:'no-cache'}); const J=await res.json();
+  DATA=J; STRAT=J.strategy;
+  for(const nd of ['6','8']){
+    const p=J.paths[nd], raw=await gunzip(p.b64), n=p.n;
+    const q=new Int16Array(raw.buffer.slice(0,2*n)), d=raw.subarray(2*n,3*n);
+    const tc=new Float32Array(n), pos=new Uint16Array(n), starts=[];
+    let c=0;
+    for(let i=0;i<n;i++){ tc[i]=q[i]/100; if(d[i]===0){c=0;starts.push(i);} else c+=d[i]; pos[i]=c; }
+    starts.push(n);
+    PATH[nd]={tc,pos,starts:Int32Array.from(starts)};
+  }
+}
+
+/* ---------------- Super 4 and main-game moments per true-count bin ---------------- */
+function pays(s){
+  if(s.ver==='stax') return {k:[s.ms,s.mp,s.mh,s.md,300,200,100,50,25],a:10};
+  const R=s.mr;
+  if(s.ver==='v1') return {k:[R,0.1*R,750,500,400,300,100,75,25],a:0};
+  return {k:[R,0.1*R,750,400,300,200,100,50,25],a:10};
+}
+function ctxFor(s){
+  const T=DATA.main[''+s.decks+s.h17+(s.das?1:0)+(s.ls?1:0)], Q=DATA.s4[''+s.decks], six5=s.bjp==='65';
+  // fixed pays are quoted on a $5 bet and scale with it; jackpot meters pay their full amount whatever the bet
+  const py=pays(s), nMeter=s.ver==='stax'?4:2, S=Math.max(1,s.sbet||5);
+  const net=py.k.map((a,k)=>k<nMeter?a/S-1:a/5-1), net9=py.a/5-1, extra=s.ver==='stax'?(s.mx||0)/100:0;
+  const L=T.m1.length, NB=DATA.n, em=[],ex2=[],es=[],ey2=[],exy=[],cnt=[];
+  for(let d=0;d<L;d++){
+    const A=new Float64Array(NB),B=new Float64Array(NB),C=new Float64Array(NB),D=new Float64Array(NB),E=new Float64Array(NB);
+    for(let j=0;j<NB;j++){
+      const bj=T.bj[d][j]; let m1=T.m1[d][j], m2=T.m2[d][j], x9=T.x9[d][j];
+      if(six5){ m1-=0.3*bj; m2-=0.81*bj; x9-=0.3*T.bj9[d][j]; }
+      const P=Q.P[d][j], Bp=Q.B[d][j], pa=Q.pa[d][j];
+      let pd=0,s1=0,s2=0,xy=0,xsum=0;
+      for(let k=0;k<9;k++){ pd+=P[k]; s1+=P[k]*net[k]; s2+=P[k]*net[k]*net[k]; const xk=-(P[k]-Bp[k]); xy+=net[k]*xk; xsum+=xk; }
+      const p10=Math.max(0,1-pd-pa);
+      s1+=pa*net9-p10+extra; s2+=pa*net9*net9+p10;
+      xy+=net9*x9; xsum+=x9; xy+=-(m1-xsum);                // the losing rest carries the remaining main-bet result
+      A[j]=m1; B[j]=m2; C[j]=s1; D[j]=s2; E[j]=xy;
+    }
+    em.push(A); ex2.push(B); es.push(C); ey2.push(D); exy.push(E); cnt.push(T.n[d]);
+  }
+  return {em,ex2,es,ey2,exy,cnt,LO:DATA.lo,ST:DATA.step,NB};
+}
+/* The core loop. Self-contained so the same code also runs inside the precise-run worker. */
+function accumulate(P,s,X,A){
+  const LO=X.LO, ST=X.ST, NB=X.NB, L=X.em.length;
+  const NC=52*s.decks, cut=Math.round(s.pen/100*NC), exA=s.exita*52, exB=s.exitbon?s.exitb*52:1e9;
+  const sb=s.sbet/s.unit;                                   // side bet in base-bet units
+  const ramp=s.ramp.filter(r=>isFinite(r[0])&&isFinite(r[1])&&r[1]>0).map(r=>[r[0],r[1]]).sort((a,b)=>a[0]-b[0]);
+  const binOf=t=>Math.max(-4,Math.min(9,Math.floor(t)));
+  const {tc,pos,starts}=P;
+  for(let k=0;k<starts.length-1;k++){
+    let sE=0,sV=0,dN=0; A.shoes++;
+    const end=starts[k+1];
+    for(let i=starts[k];i<end;i++){
+      if(pos[i]>=cut) break;
+      const t=tc[i];
+      if(s.exit && pos[i]>=exA && pos[i]<exB && t<=s.exitv){ A.left++; break; }
+      A.nDeal++; if(s.wong) dN++;
+      if(s.wong && t<s.wongv) continue;
+      let u=1; for(const r of ramp){ if(t>=r[0]) u=r[1]; }
+      let j=Math.round((t-LO)/ST); j=j<0?0:j>=NB?NB-1:j;
+      const dp=Math.min(L-1,Math.floor(pos[i]/52));
+      const es=X.es[dp][j];
+      const side=s.smode==='auto'?es>0:t>=s.stc, w=side?sb:0;
+      const eM=u*X.em[dp][j], eS=w*es, e=eM+eS;
+      const v=Math.max(0,u*u*X.ex2[dp][j]+w*w*X.ey2[dp][j]+2*u*w*X.exy[dp][j]-e*e);
+      sE+=e; sV+=v; A.nPlay++; if(!s.wong) dN++;
+      A.sumM+=eM; A.sumS+=eS; A.sumBet+=u; if(side){ A.nSide++; }
+      const ww=dp*NB+j; A.W[ww]+=1; A.WV[ww]+=v;
+      const b=binOf(t)+4; A.bn[b]++; A.be[b]+=e; A.bs[b]+=eS; A.bm[b]+=eM; A.bu[b]+=u; A.bside[b]+=side?1:0; A.bedge[b]+=es;
+    }
+    A.sumE+=sE; A.sumV+=sV; A.sumE2+=sE*sE; A.sumD+=dN; A.sumD2+=dN*dN; A.sumED+=sE*dN;
+  }
+  return A;
+}
+function newAcc(NB,L){ return {sumE:0,sumV:0,sumE2:0,sumD:0,sumD2:0,sumED:0,nPlay:0,nDeal:0,shoes:0,left:0,sumBet:0,nSide:0,sumM:0,sumS:0,
+  W:new Float64Array(L*NB),WV:new Float64Array(L*NB),bn:new Float64Array(14),be:new Float64Array(14),bs:new Float64Array(14),bm:new Float64Array(14),bu:new Float64Array(14),bside:new Float64Array(14),bedge:new Float64Array(14)}; }
+function finish(A,s,X){
+  const denomN=s.wong?A.nDeal:A.nPlay, S=A.shoes;
+  const mu=A.sumE/denomN;
+  const varShoe=A.sumV/S + (A.sumE2/S-(A.sumE/S)**2);
+  const vh=varShoe/(denomN/S);
+  const dbar=A.sumD/S, ss=Math.max(0,A.sumE2-2*mu*A.sumED+mu*mu*A.sumD2);
+  const sePath=Math.sqrt(ss/(S*(S-1)))/dbar;
+  let vt=0; for(let d=0;d<X.em.length;d++) for(let j=0;j<X.NB;j++){ const w=d*X.NB+j; if(A.W[w]>0){ const n=Math.max(X.cnt[d][j],20000); vt+=A.W[w]*A.WV[w]/n; } }
+  const seTable=Math.sqrt(vt)/denomN;
+  const bins={}; for(let b=0;b<14;b++) if(A.bn[b]) bins[b-4]={n:A.bn[b],e:A.be[b],s:A.bs[b],m:A.bm[b],u:A.bu[b],side:A.bside[b],edge:A.bedge[b]};
+  const sb=s.sbet/s.unit;
+  return {mu,vh,se:Math.sqrt(sePath*sePath+seTable*seTable),nPlay:A.nPlay,nDeal:A.nDeal,shoes:S,left:A.left,
+          muS:A.sumS/denomN,muM:A.sumM/denomN,sideFreq:A.nSide/denomN,sideEdge:A.nSide?A.sumS/(A.nSide*sb):0,avgBet:A.sumBet/A.nPlay,
+          hps:A.nPlay/S,hpsDeal:A.nDeal/S,bins,denomN};
+}
+function compute(s){ const X=ctxFor(s); return finish(accumulate(PATH[s.decks],s,X,newAcc(X.NB,X.em.length)),s,X); }
+
+/* ---- precise run: fresh shoes dealt with basic strategy in a background worker ---- */
+function genPaths(nShoes,decks,maxPos,STR,rules,rng){
+  const NC=52*decks, rk=new Int8Array(NC+64), TAG=[0,-1,1,1,1,1,1,0,0,0,-1];
+  let k=0; for(let d=0;d<decks;d++) for(let r=1;r<=13;r++) for(let q=0;q<4;q++) rk[k++]=r>10?10:r;
+  const cap=nShoes*Math.ceil(maxPos/4+2), tc=new Float32Array(cap), pos=new Uint16Array(cap), starts=new Int32Array(nShoes+1);
+  const HARD=STR.hard, SOFT=STR.soft, PAIR=STR.pair, h17=rules.h17, das=rules.das, ls=rules.ls;
+  let m=0;
+  for(let sh=0;sh<nShoes;sh++){
+    for(let i=NC-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const x=rk[i]; rk[i]=rk[j]; rk[j]=x; }
+    for(let i=NC;i<NC+64;i++){ const r=1+Math.floor(rng()*13); rk[i]=r>10?10:r; }
+    starts[sh]=m; let p=0, rc=0;
+    while(p<maxPos&&p<NC-20){
+      tc[m]=rc/((NC-p)/52); pos[m]=p; m++;
+      const p0=p, c1=rk[p++], up=rk[p++], c2=rk[p++], hole=rk[p++];
+      const dbj=(up===1&&hole===10)||(up===10&&hole===1), pbj=(c1===1&&c2===10)||(c1===10&&c2===1);
+      if(!dbj&&!pbj){
+        let live=false, surr=false;
+        const play=(h,a,canD)=>{ let two=true;
+          while(true){ const soft=a&&h+10<=21, t=soft?h+10:h; if(t>=21) return t<=21;
+            let c=soft?SOFT[t][up-1]:HARD[h][up-1]; if(c===5)c=1; if(c===6)c=0;
+            if(!(two&&canD)){ if(c===2)c=1; if(c===3)c=0; }
+            if(c===0) return true;
+            const x=rk[p++]; h+=x; a=a||x===1; two=false;
+            if(c===2||c===3) return h<=21;
+            if(h>21) return false; } };
+        if(ls){ if(c1===c2&&PAIR[c1][up-1]===2) surr=true;
+          else if(!(c1===c2&&PAIR[c1][up-1]===1)&&!(c1===1||c2===1)){ const c=HARD[c1+c2][up-1]; if(c===5||c===6) surr=true; } }
+        if(!surr){
+          if(c1===c2&&PAIR[c1][up-1]===1){
+            let q=2,i=0;
+            while(i<q){ const x=rk[p++];
+              if(c1===1){ live=true; i++; continue; }
+              if(x===c1&&q<4){ q++; continue; }
+              if(play(c1+x,c1===1||x===1,das)) live=true; i++; }
+          } else live=play(c1+c2,c1===1||c2===1,true);
+          if(live){ let ds=up+hole, dace=up===1||hole===1;
+            while(true){ const soft=dace&&ds+10<=21, dt=soft?ds+10:ds; if(ds>21||dt>17||(dt===17&&!(soft&&h17))) break; const x=rk[p++]; ds+=x; dace=dace||x===1; } }
+        }
+      }
+      for(let q=p0;q<p;q++) rc+=TAG[rk[q]];
+    }
+  }
+  starts[nShoes]=m;
+  return {tc:tc.subarray(0,m),pos:pos.subarray(0,m),starts};
+}
+function workerMain(){
+  onmessage=e=>{
+    const {s,X,STR,ms,seed}=e.data; let st=seed>>>0||1;
+    const rng=()=>{ st^=st<<13; st^=st>>>17; st^=st<<5; return (st>>>0)/4294967296; };
+    const NC=52*s.decks, maxPos=Math.min(NC-21,Math.round(s.pen/100*NC)+30);
+    const A=newAcc(X.NB,X.em.length), t0=Date.now(); let last=t0;
+    const rules={h17:!!s.h17,das:!!s.das,ls:!!s.ls};
+    while(Date.now()-t0<ms){
+      accumulate(genPaths(3000,s.decks,maxPos,STR,rules,rng),s,X,A);
+      if(Date.now()-last>250){ last=Date.now(); postMessage({prog:true,shoes:A.shoes,rounds:A.nDeal,frac:(last-t0)/ms}); }
+    }
+    postMessage({done:true,A});
+  };
+}
+let WORKER=null, PRECISE=null;
+function runPrecise(){
+  if(WORKER){ WORKER.terminate(); WORKER=null; }
+  const s=JSON.parse(JSON.stringify(st)), X=ctxFor(s), STR=STRAT[''+s.h17+(s.das?1:0)+(s.ls?1:0)];
+  const src=[accumulate,newAcc,genPaths].map(f=>f.toString()).join('\n')+'\n('+workerMain.toString()+')();';
+  WORKER=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+  const btn=$('precise'); btn.disabled=true; set('pstat','Simulating… 0%');
+  WORKER.onmessage=e=>{
+    const d=e.data;
+    if(d.prog){ set('pstat',`Simulating… ${Math.min(99,Math.round(100*d.frac))}% · ${nf(d.shoes)} shoes · ${nf(d.rounds/1e6,1)}M rounds`); return; }
+    WORKER.terminate(); WORKER=null; btn.disabled=false;
+    PRECISE={key:JSON.stringify(s),r:finish(d.A,s,X)};
+    render();
+  };
+  WORKER.onerror=err=>{ btn.disabled=false; set('pstat','The precise run failed in this browser ('+err.message+').'); WORKER=null; };
+  WORKER.postMessage({s,X,STR,ms:5000,seed:(Date.now()^0x9e3779b9)>>>0});
+}
+function Phi(x){ // standard normal CDF
+  const t=1/(1+0.2316419*Math.abs(x)), y=0.3989422804014327*Math.exp(-x*x/2)*t*(0.31938153+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));
+  return x>=0?1-y:y;
+}
+
+function tripBank(mu,vh,n,p){ // bankroll B with P(max drawdown from start >= B within n rounds) = 1-p
+  const m=mu*n, sd=Math.sqrt(vh*n);
+  const ruin=B=>Phi((-B-m)/sd)+Math.exp(Math.min(700,-2*mu*B/vh))*Phi((-B+m)/sd);
+  let lo=0,hi=10*sd+Math.abs(m);
+  for(let i=0;i<80;i++){const mid=(lo+hi)/2; if(ruin(mid)>1-p) lo=mid; else hi=mid;}
+  return (lo+hi)/2;
+}
+
+function niceStep(range){const r=range/4,p=Math.pow(10,Math.floor(Math.log10(r))),m=r/p;return (m<1.5?1:m<3?2:m<7?5:10)*p;}
+
+/* ---------------- inputs ---------------- */
+function seg(id,key,parse){
+  const el=$(id);
+  el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{st[key]=parse(b.dataset.v); onDecks(key); sync(); go();}));
+}
+
+async function gunzip(b64){
+  const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  const ds=new DecompressionStream('gzip');
+  const buf=await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(buf);
+}
+
+/* ---------------- formatting ---------------- */
+const nf=(x,d=0)=>isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const usd=(x,d=0)=>isFinite(x)?(x<0?'−$':'$')+nf(Math.abs(x),d):'–';
+const sgn=(x,d)=>isFinite(x)?(x>=0?'+':'−')+nf(Math.abs(x),d):'–';
+const pct=x=>!isFinite(x)?'–':x<0.0001?'<0.01%':x<0.01?nf(100*x,2)+'%':x<0.1?nf(100*x,1)+'%':nf(100*x,0)+'%';
+const $=id=>document.getElementById(id);
+const set=(id,v)=>{$(id).textContent=v;};
+
+
+/* ---------------- render results ---------------- */
+function sideSummary(X){
+  // Super 4 return at each count about halfway through the shoe, and the first count where it turns positive
+  const d=Math.min(X.em.length-1,Math.floor(st.decks/2)), j0=Math.round((0-X.LO)/X.ST);
+  let be=null; for(let j=j0;j<X.NB;j++){ if(X.es[d][j]>0){ be=X.LO+j*X.ST; break; } }
+  return {ret0:1+X.es[d][j0], be, d, main0:X.em[0][j0]};
+}
+function render(){
+  if(!DATA) return;
+  const key=JSON.stringify(st), usePrecise=PRECISE&&PRECISE.key===key;
+  if(!usePrecise&&WORKER){ WORKER.terminate(); WORKER=null; $('precise').disabled=false; }
+  const X=ctxFor(st), r=usePrecise?PRECISE.r:finish(accumulate(PATH[st.decks],st,X,newAcc(X.NB,X.em.length)),st,X), U=st.unit, H=st.hph;
+  const ss=sideSummary(X);
+  set('he',`House edge off the top with these rules: ${nf(-100*ss.main0,2)}%.`);
+  set('s4now',`At these meters Super 4 returns ${nf(100*ss.ret0,1)}% at TC 0 and ${ss.be===null?'is never positive below TC +12':'turns positive at about TC '+(ss.be>=0?'+':'')+nf(ss.be,2)} (${ss.d} decks dealt).`);
+  set('pstat',usePrecise?`Precise run: ${nf(r.shoes)} fresh shoes · ${nf(r.nDeal/1e6,1)}M rounds · ±${usd(100*r.se*U,2)} per 100`
+    :`Quick estimate from ${nf(r.shoes)} stored shoes · ±${usd(100*r.se*U,2)} per 100. A precise run takes about 5 seconds.`);
+  $('pbadge').hidden=!usePrecise;
+  const mu=r.mu, vh=r.vh, pos=mu>0;
+  const N0=pos?vh/mu/mu:Infinity, K=pos?vh/mu:Infinity, Bu=st.bank/U;
+  const ror=pos?Math.exp(-2*Bu/K):1;
+  const per=st.wong?'per 100 rounds dealt':'per 100 rounds played';
+  set('o-u',usd(100*mu*U,2)); set('o-u2','± '+usd(100*r.se*U,2)+' '+per+' · '+sgn(100*mu,2)+' u');
+  set('o-hr',usd(mu*H*U)); set('o-hr2','SD '+usd(Math.sqrt(vh*H)*U)+' / hour');
+  set('o-n0',pos?nf(N0):'–'); set('o-n02',pos?'rounds · '+nf(N0/H,0)+' h at '+H+'/hr':'not reached: this setup loses');
+  set('o-ror',pos?pct(ror):'100%'); set('o-ror2',pos?'on '+usd(st.bank):'negative expectation');
+  set('k-u',usd(100*mu*U,0)); set('k-hr',usd(mu*H*U)); set('k-n0',pos?nf(N0):'–'); set('k-ror',pos?pct(ror):'100%');
+
+  set('d-side',usd(100*r.muS*U,2)+' · '+sgn(100*r.muS,2)+' u');
+  set('d-main',usd(100*r.muM*U,2)+' · '+sgn(100*r.muM,2)+' u');
+  set('d-u',usd(100*mu*U,2)+' ± '+usd(100*r.se*U,2));
+  set('d-sd',usd(10*Math.sqrt(vh)*U)+' · '+nf(10*Math.sqrt(vh),1)+' u');
+  set('d-di',pos?nf(1000/Math.sqrt(N0),1):'–');
+  set('d-freq',r.sideFreq?nf(100*r.sideFreq,1)+'% of rounds':'never');
+  set('d-sedge',r.sideFreq?sgn(100*r.sideEdge,1)+'%':'–');
+  set('d-avg',usd(r.avgBet*U,2)+' · '+nf(r.avgBet,2)+' u');
+  set('d-hpsk',st.wong?'Rounds played / dealt per shoe':'Rounds played per shoe');
+  set('d-hps',st.wong?nf(r.hps,1)+' / '+nf(r.hpsDeal,1):nf(r.hps,1));
+  set('d-left',st.exit?nf(100*r.left/r.shoes,0)+'%':'–');
+
+  const need=x=>pos?usd(K*Math.log(1/x)/2*U):'–';
+  set('b-kelly',pos?usd(K*U):'–');
+  set('b-5',need(0.05)); set('b-2',need(0.02)); set('b-1',need(0.01));
+  set('b-n0h',pos?nf(N0/H,0)+' h':'–');
+
+  const n=H*st.trip, tm=mu*n, tsd=Math.sqrt(vh*n);
+  set('t-h','Trip · '+st.trip+' hours · '+nf(n)+' rounds');
+  set('t-ev',usd(tm*U));
+  set('t-sd',usd(tsd*U));
+  set('t-down',pct(Phi(-tm/tsd)));
+  set('t-95',pos?usd(tripBank(mu,vh,n,0.95)*U):'–');
+  set('t-99',pos?usd(tripBank(mu,vh,n,0.99)*U):'–');
+
+  chart(r);
+  $('loading').hidden=true; $('out').hidden=false;
+}
+
+/* ---------------- chart: EV contribution by true count ($ per 100 rounds) ---------------- */
+function chart(r){
+  const U=st.unit, keys=[]; for(let b=-4;b<=9;b++) keys.push(b);
+  const D=keys.map(b=>{const o=r.bins[b]||{n:0,e:0,s:0,m:0,u:0,side:0,edge:0};
+    return {b,lab:b===-4?'≤−4':b===9?'≥+9':(b>0?'+':b<0?'−':'')+Math.abs(b),n:o.n,share:o.n/r.denomN,
+      contrib:100*o.e/r.denomN*U,side:100*o.s/r.denomN*U,main:100*o.m/r.denomN*U,bet:o.n?o.u/o.n:0,sideShare:o.n?o.side/o.n:0,edge:o.n?100*o.edge/o.n:0};});
+  const W=640,Hh=230,ml=52,mr=8,mt=10,mb=28, iw=W-ml-mr, ih=Hh-mt-mb;
+  let mx=Math.max(0.05,...D.map(d=>d.contrib)), mn=Math.min(0,...D.map(d=>d.contrib));
+  const step=niceStep(mx-mn); mx=Math.ceil(mx/step)*step; mn=Math.floor(mn/step)*step;
+  const y=v=>mt+ih*(mx-v)/(mx-mn), bw=iw/D.length, y0=y(0);
+  let g='';
+  for(let v=mn;v<=mx+1e-9;v+=step){ g+=`<line class="${Math.abs(v)<1e-9?'zero':'grid'}" x1="${ml}" x2="${W-mr}" y1="${y(v)}" y2="${y(v)}"/>`+
+     `<text class="tick" x="${ml-6}" y="${y(v)+4}" text-anchor="end">${v<0?'−':''}$${nf(Math.abs(v),step<1?2:0)}</text>`; }
+  D.forEach((d,i)=>{
+    const x=ml+i*bw+2, w=bw-4, top=d.contrib>=0?y(d.contrib):y0, h=Math.max(Math.abs(y(d.contrib)-y0),d.n===0?0:1), rad=Math.min(4,w/2,h);
+    const path=d.contrib>=0
+      ?`M${x},${top+h} V${top+rad} Q${x},${top} ${x+rad},${top} H${x+w-rad} Q${x+w},${top} ${x+w},${top+rad} V${top+h} Z`
+      :`M${x},${top} V${top+h-rad} Q${x},${top+h} ${x+rad},${top+h} H${x+w-rad} Q${x+w},${top+h} ${x+w},${top+h-rad} V${top} Z`;
+    g+=`<rect class="hit" data-i="${i}" x="${ml+i*bw}" y="${mt}" width="${bw}" height="${ih}"/>`+
+       `<path class="bar ${d.contrib>=0?'gain':'loss'}" d="${path}"/>`+
+       `<text class="tick" x="${ml+i*bw+bw/2}" y="${Hh-8}" text-anchor="middle">${d.lab}</text>`;
+  });
+  $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Contribution to win rate by true count">${g}</svg><div class="tip" hidden id="tip"></div>`;
+  const tip=$('tip'), svg=$('chart').querySelector('svg');
+  svg.querySelectorAll('.hit').forEach(el=>{
+    const show=()=>{const d=D[+el.dataset.i], bb=svg.getBoundingClientRect(), sc=bb.width/W;
+      tip.innerHTML=`TC ${d.lab} · ${nf(100*d.share,1)}% of rounds<br>Super 4 return ${nf(100+d.edge,1)}% · bet on ${nf(100*d.sideShare,0)}% of these<br>Super 4 ${usd(d.side,2)} · blackjack ${usd(d.main,2)} · net ${usd(d.contrib,2)} per 100`;
+      tip.style.left=((ml+(+el.dataset.i+0.5)*bw)*sc)+'px'; tip.style.top=(Math.min(y(Math.max(d.contrib,0)),y0)*sc)+'px'; tip.hidden=false;};
+    el.addEventListener('mouseenter',show); el.addEventListener('click',show);
+    el.addEventListener('mouseleave',()=>{tip.hidden=true;});
+  });
+  const sideTot=D.reduce((a,d)=>a+d.side,0), mainTot=D.reduce((a,d)=>a+d.main,0);
+  $('c-note').innerHTML=`Bars show what each true count adds to (or takes from) your net result, in dollars per 100 rounds. Across all counts, Super 4 adds <b>${usd(sideTot,2)}</b> and the blackjack game <b>${usd(mainTot,2)}</b> per 100 rounds.`;
+  $('ctable').innerHTML='<table><thead><tr><th style="text-align:left">True count</th><th>Share of rounds</th><th>Super 4 return</th><th>Super 4 bet on</th><th>Avg BJ bet</th><th>Super 4 $/100</th><th>Blackjack $/100</th><th>Net $/100</th></tr></thead><tbody>'+
+    D.map(d=>`<tr><td style="text-align:left">${d.lab}</td><td>${nf(100*d.share,1)}%</td><td>${d.n?nf(100+d.edge,1)+'%':'–'}</td><td>${d.n?nf(100*d.sideShare,0)+'%':'–'}</td><td>${d.n?nf(d.bet,1)+' u':'–'}</td><td>${usd(d.side,2)}</td><td>${usd(d.main,2)}</td><td>${usd(d.contrib,2)}</td></tr>`).join('')+'</tbody></table>';
+}
+
+/* ---------------- inputs ---------------- */
+function seg(id,key,parse){
+  $(id).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{st[key]=parse(b.dataset.v); if(key==='decks'){ st.pen=PEN[st.decks][2]; st.exitb={6:4,8:6}[st.decks]; } sync(); go();}));
+}
+function sync(){
+  for(const [id,key] of [['decks','decks'],['h17','h17'],['bjp','bjp'],['ver','ver'],['smode','smode']])
+    $(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(st[key]))));
+  const [a,b]=PEN[st.decks]; st.pen=Math.min(b,Math.max(a,st.pen));
+  for(const id of ['pen','penr']){ $(id).min=a; $(id).max=b; $(id).value=st.pen; }
+  $('penhint').textContent=`≈ ${nf(st.decks*(1-st.pen/100),2)} decks cut off · range ${a}–${b}% for ${st.decks} decks`;
+  $('das').checked=st.das; $('ls').checked=st.ls;
+  $('verhint').textContent=VERTXT[st.ver];
+  $('m-stax').hidden=st.ver!=='stax'; $('m-v').hidden=st.ver==='stax';
+  for(const id of ['mh','md','ms','mp','mx','mr','sbet','stc']) $(id).value=st[id];
+  $('stcrow').style.display=st.smode==='tc'?'':'none';
+  $('shint').textContent=st.smode==='auto'?'Bets Super 4 at every count where it is +EV for these meters, deck by deck. In practice: the count shown under the jackpots, a little lower deeper in the shoe.':'Bets Super 4 at this count and above, whatever the meters.';
+  $('exit').checked=st.exit; $('exitv').value=st.exitv; $('exita').value=st.exita; $('exitbon').checked=!!st.exitbon; $('exitb').value=st.exitb;
+  $('wong').checked=st.wong; $('wongv').value=st.wongv;
+  for(const id of ['unit','bank','hph','trip']) $(id).value=st[id];
+  drawRamp();
+}
+function drawRamp(){
+  $('ramp').innerHTML=st.ramp.map((r,i)=>`<div class="rrow" style="grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto"><span>TC ≥</span><input type="number" step="0.5" id="rt${i}" value="${r[0]}" aria-label="Step ${i+1} true count"><span>bet</span><input type="number" step="1" min="1" id="ru${i}" value="${r[1]}" aria-label="Step ${i+1} units"><button type="button" class="x" data-i="${i}" aria-label="Remove step ${i+1}">×</button></div>`).join('');
+  st.ramp.forEach((r,i)=>{
+    $('rt'+i).addEventListener('input',e=>{const v=parseFloat(e.target.value); if(isFinite(v)){st.ramp[i][0]=v; go();}});
+    $('ru'+i).addEventListener('input',e=>{const v=parseFloat(e.target.value); if(isFinite(v)&&v>0){st.ramp[i][1]=v; go();}});
+  });
+  $('ramp').querySelectorAll('.x').forEach(b=>b.addEventListener('click',()=>{st.ramp.splice(+b.dataset.i,1); drawRamp(); go();}));
+}
+function num(id,key,{min=-Infinity,max=Infinity}={}){
+  $(id).addEventListener('input',e=>{const v=parseFloat(e.target.value); if(isFinite(v)){st[key]=Math.min(max,Math.max(min,v)); go(id);}});
+}
+let timer=null;
+function go(src){ save(); clearTimeout(timer); timer=setTimeout(()=>{ if(src==='pen'||src==='penr'){ $('pen').value=st.pen; $('penr').value=st.pen; $('penhint').textContent=`≈ ${nf(st.decks*(1-st.pen/100),2)} decks cut off · range ${PEN[st.decks][0]}–${PEN[st.decks][1]}% for ${st.decks} decks`;} render(); },40); }
+
+function init(){
+  seg('decks','decks',v=>+v); seg('h17','h17',v=>+v); seg('bjp','bjp',v=>v); seg('ver','ver',v=>v); seg('smode','smode',v=>v);
+  $('presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" class="chip" data-i="${i}">${p.name}</button>`).join('');
+  $('presets').querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{st.ramp=PRESETS[+b.dataset.i].r.map(r=>r.slice()); drawRamp(); go();}));
+  $('addrow').addEventListener('click',()=>{const L=st.ramp[st.ramp.length-1]||[0,1]; st.ramp.push([L[0]+1,L[1]*2]); drawRamp(); go();});
+  num('pen','pen',{}); num('penr','pen',{});
+  $('pen').addEventListener('change',()=>{sync(); go();});
+  $('das').addEventListener('change',e=>{st.das=e.target.checked; go();});
+  $('ls').addEventListener('change',e=>{st.ls=e.target.checked; go();});
+  for(const id of ['mh','md','ms','mp','mr']) num(id,id,{min:0});
+  num('mx','mx',{min:0,max:50}); num('sbet','sbet',{min:1}); num('stc','stc');
+  $('exit').addEventListener('change',e=>{st.exit=e.target.checked; go();}); num('exitv','exitv'); num('exita','exita',{min:0});
+  $('exitbon').addEventListener('change',e=>{st.exitbon=e.target.checked; go();}); num('exitb','exitb',{min:0});
+  $('wong').addEventListener('change',e=>{st.wong=e.target.checked; go();}); num('wongv','wongv');
+  $('precise').addEventListener('click',runPrecise);
+  num('unit','unit',{min:1}); num('bank','bank',{min:0}); num('hph','hph',{min:1}); num('trip','trip',{min:0.5});
+  sync();
+}
+init();
+load().then(render).catch(err=>{ $('loading').textContent='Could not load the shoe data ('+err.message+'). Reload the page to try again.'; });
+</script>
+
+</body>
+</html>
