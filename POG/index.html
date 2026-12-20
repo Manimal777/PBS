@@ -164,6 +164,13 @@ th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color
         <div class="f"><label for="pen">Penetration (% dealt)</label><input type="number" id="pen" step="0.5"></div>
         <input type="range" id="penr" step="0.5" aria-label="Penetration slider">
         <div class="hint" id="penhint"></div>
+        <div class="lab">True count you bet on</div>
+        <div class="seg" role="group" aria-label="True count method" id="tcm">
+          <button type="button" data-v="exact">Exact</button>
+          <button type="button" data-v="down">Decks rounded down</button>
+          <button type="button" data-v="near">Decks rounded to nearest</button>
+        </div>
+        <div class="hint" id="tcmhint"></div>
       </fieldset>
 
       <fieldset>
@@ -258,7 +265,7 @@ th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color
           <details><summary>Table view</summary><div class="tbl" id="ctable"></div></details>
         </div>
 
-        <p class="note" style="margin-top:14px"><b>How this works.</b> A Free Bet simulator dealt 3–4 billion rounds for each deck count and resplit-aces rule: dealer hits soft 17 and peeks, dealer 22 pushes, free doubles on hard 9–11 (after splits too), free splits on every pair except tens, up to 4 hands, split aces get one card, and 5s are split rather than doubled. At each true count (quarter-point steps), separately for each deck dealt, it recorded the main-bet result, how many free-bet tokens the hand earned, and how the two move together. Pot of Gold pays on those tokens, so any paytable can be priced from the same data, and the 6:5 option reprices the player's blackjacks. Neighbouring counts are smoothed with a local straight-line fit. Those tables are replayed over 15,000 (6 decks) or 12,000 (8 decks) sampled shoes, cut at your penetration, with your ramp and exit applied. The main bet goes out every round you play; the side bet only when your ramp says so. The ± after the win rate is one standard error. <b>Run precise simulation</b> deals fresh shoes for about five seconds (Free Bet strategy, splits and all, so the cards each round uses follow the cards themselves) and narrows the ±. Not modelled: other players at the table, true-count rounding, table caps on the side bet, and errors.</p>
+        <p class="note" style="margin-top:14px"><b>How this works.</b> A Free Bet simulator dealt 3–4 billion rounds for each deck count and resplit-aces rule: dealer hits soft 17 and peeks, dealer 22 pushes, free doubles on hard 9–11 (after splits too), free splits on every pair except tens, up to 4 hands, split aces get one card, and 5s are split rather than doubled. At each true count (quarter-point steps), separately for each deck dealt, it recorded the main-bet result, how many free-bet tokens the hand earned, and how the two move together. Pot of Gold pays on those tokens, so any paytable can be priced from the same data, and the 6:5 option reprices the player's blackjacks. Neighbouring counts are smoothed with a local straight-line fit. Those tables are replayed over 15,000 (6 decks) or 12,000 (8 decks) sampled shoes, cut at your penetration, with your ramp and exit applied. The main bet goes out every round you play; the side bet only when your ramp says so. The ± after the win rate is one standard error. <b>Run precise simulation</b> deals fresh shoes for about five seconds (Free Bet strategy, splits and all, so the cards each round uses follow the cards themselves) and narrows the ±. Not modelled: other players at the table, table caps on the side bet, and errors.</p>
       </div>
     </section>
   </div>
@@ -284,7 +291,7 @@ const PRESETS=[
   {name:'Flat 1 at −1',    r:[[-1,1]]},
   {name:'Flat 1 at −2',    r:[[-2,1]]},
   {name:'Flat 4 at −1',    r:[[-1,4]]}];
-const DEF={pay:'02',bjp:'32',decks:6,rsa:true,pen:83.3,ramp:[[-1,1],[-2,2],[-3,3],[-4,4]],
+const DEF={tcm:'exact',pay:'02',bjp:'32',decks:6,rsa:true,pen:83.3,ramp:[[-1,1],[-2,2],[-3,3],[-4,4]],
   exit:false,exitv:2,exita:1,exitbon:false,exitb:4,wong:false,wongv:-1,unit:25,main:15,bank:20000,hph:90,trip:10};
 let st=Object.assign({},DEF);
 try{const s=JSON.parse(localStorage.getItem('pog-calc')||'null'); if(s&&typeof s==='object') st=Object.assign(st,s);}catch(e){}
@@ -348,12 +355,17 @@ function accumulate(P,s,X,A){
     const end=starts[k+1];
     for(let i=starts[k];i<end;i++){
       if(pos[i]>=cut) break;
-      const t=tc[i];
+      const tx=tc[i];                                       // exact true count: sets the odds
+      let t=tx;                                             // the count you act on
+      if(s.tcm==='down'||s.tcm==='near'){
+        const rc=Math.round(tx*(NC-pos[i])/52), played=s.tcm==='down'?Math.floor(pos[i]/52):Math.round(pos[i]/52);
+        t=Math.trunc(rc/Math.max(1,s.decks-played));
+      }
       if(s.exit && pos[i]>=exA && pos[i]<exB && t>=s.exitv){ A.left++; break; }
       A.nDeal++; if(s.wong) dN++;
       if(s.wong && t>s.wongv) continue;
       let u=0; for(const r of ramp){ if(t<=r[0]) u=r[1]; }
-      let j=Math.round((t-LO)/ST); j=j<0?0:j>=NB?NB-1:j;
+      let j=Math.round((tx-LO)/ST); j=j<0?0:j>=NB?NB-1:j;
       const dp=Math.min(L-1,Math.floor(pos[i]/52));
       const em=X.em[dp][j], es=X.es[dp][j];
       const eM=m*em, eS=u*es, e=eM+eS;
@@ -579,13 +591,17 @@ function onDecks(key){
   st.pen=PEN[st.decks][2]; st.exitb={6:4,8:6}[st.decks];
 }
 function sync(){
-  for(const [id,key] of [['pay','pay'],['bjp','bjp'],['decks','decks']])
+  for(const [id,key] of [['pay','pay'],['bjp','bjp'],['decks','decks'],['tcm','tcm']])
     $(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(st[key]))));
   $('payhint').textContent=PAYTXT[st.pay]+'. A token is each free double or free split you take in the hand.';
   const [a,b]=PEN[st.decks]; st.pen=Math.min(b,Math.max(a,st.pen));
   for(const id of ['pen','penr']){ $(id).min=a; $(id).max=b; $(id).value=st.pen; }
   $('penhint').textContent=`≈ ${nf(st.decks*(1-st.pen/100),2)} decks cut off · range ${a}–${b}% for ${st.decks} decks`;
   $('rsa').checked=st.rsa;
+  $('tcmhint').textContent={exact:'Running count ÷ the exact decks left, fractions kept.',
+    down:'Decks played rounded down to a whole deck (2.5 played counts as 2), then running count ÷ decks left, cut to a whole number toward zero (+3.25 is +3, −1.7 is −1). The odds still come from the exact cards left.',
+    near:'Decks played rounded to the nearest whole deck (2.5 played counts as 3, 2.4 as 2; never less than 1 deck left), then running count ÷ decks left, cut to a whole number toward zero (+3.25 is +3, −1.7 is −1). The odds still come from the exact cards left.'}[st.tcm]||'';
+
   $('exit').checked=st.exit; $('exitv').value=st.exitv; $('exita').value=st.exita; $('exitbon').checked=!!st.exitbon; $('exitb').value=st.exitb;
   $('wong').checked=st.wong; $('wongv').value=st.wongv;
   for(const id of ['unit','main','bank','hph','trip']) $(id).value=st[id];
@@ -606,7 +622,7 @@ let timer=null;
 function go(src){ save(); clearTimeout(timer); timer=setTimeout(()=>{ if(src==='pen'||src==='penr'){ $('pen').value=st.pen; $('penr').value=st.pen; $('penhint').textContent=`≈ ${nf(st.decks*(1-st.pen/100),2)} decks cut off · range ${PEN[st.decks][0]}–${PEN[st.decks][1]}% for ${st.decks} decks`;} render(); },40); }
 
 function init(){
-  seg('pay','pay',v=>v); seg('bjp','bjp',v=>v); seg('decks','decks',v=>+v);
+  seg('pay','pay',v=>v); seg('bjp','bjp',v=>v); seg('decks','decks',v=>+v); seg('tcm','tcm',v=>v);
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" class="chip" data-i="${i}">${p.name}</button>`).join('');
   $('presets').querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{st.ramp=PRESETS[+b.dataset.i].r.map(r=>r.slice()); drawRamp(); go();}));
   $('addrow').addEventListener('click',()=>{const L=st.ramp[st.ramp.length-1]||[0,0]; st.ramp.push([L[0]-1,L[1]+1]); drawRamp(); go();});
