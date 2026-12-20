@@ -158,6 +158,13 @@ th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color
         <div class="f"><label for="pen">Penetration (% dealt)</label><input type="number" id="pen" step="0.5"></div>
         <input type="range" id="penr" step="0.5" aria-label="Penetration slider">
         <div class="hint" id="penhint"></div>
+        <div class="lab">True count you bet on</div>
+        <div class="seg" role="group" aria-label="True count method" id="tcm">
+          <button type="button" data-v="exact">Exact</button>
+          <button type="button" data-v="down">Decks rounded down</button>
+          <button type="button" data-v="near">Decks rounded to nearest</button>
+        </div>
+        <div class="hint" id="tcmhint"></div>
       </fieldset>
 
       <fieldset>
@@ -259,7 +266,7 @@ th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color
           <details><summary>Table view</summary><div class="tbl" id="ctable"></div></details>
         </div>
 
-        <p class="note" style="margin-top:14px"><b>How this works.</b> Edge and variance at each true count, separately for each deck dealt (the edge at a given count rises the deeper you are), come from 34–96 million simulated rounds per game version and deck count (basic strategy matches the Wizard of Odds chart). The six-deck V1 tables were re-run with the trainer's current top 10 and top 20 sets (380 million rounds each, smoothed across neighbouring counts with a local straight-line fit); for other deck counts and V2, top 20 adds the six-deck gain from the extra ten plays to that game's top-10 table. Those are replayed over 9,000–30,000 sampled shoes for this deck count, cut at your penetration, with your ramp and exit applied. The ± after the win rate is one standard error, combining which shoes were sampled and the finite size of the edge tables. The quick estimate replays stored shoes; <b>Run precise simulation</b> generates fresh shoes for about five seconds, dealing every round with basic strategy so the cards each round uses follow the cards themselves and narrows the ± to roughly the edge-table limit. Risk of ruin assumes you never resize your unit. With two or more spots, each spot's hand is correlated with the others at 0.28 (measured in DDM, against about 0.5 in standard blackjack), and each extra spot uses about 2.7 more cards per round, so you get fewer rounds at high counts. Spot modelling was checked against a full multi-spot simulation. A round is one deal, whatever the number of spots; with one spot it is the same as a hand. Not modelled: other players at the table, true-count rounding, and errors.</p>
+        <p class="note" style="margin-top:14px"><b>How this works.</b> Edge and variance at each true count, separately for each deck dealt (the edge at a given count rises the deeper you are), come from 34–96 million simulated rounds per game version and deck count (basic strategy matches the Wizard of Odds chart). The six-deck V1 tables were re-run with the trainer's current top 10 and top 20 sets (380 million rounds each, smoothed across neighbouring counts with a local straight-line fit); for other deck counts and V2, top 20 adds the six-deck gain from the extra ten plays to that game's top-10 table. Those are replayed over 9,000–30,000 sampled shoes for this deck count, cut at your penetration, with your ramp and exit applied. The ± after the win rate is one standard error, combining which shoes were sampled and the finite size of the edge tables. The quick estimate replays stored shoes; <b>Run precise simulation</b> generates fresh shoes for about five seconds, dealing every round with basic strategy so the cards each round uses follow the cards themselves and narrows the ± to roughly the edge-table limit. Risk of ruin assumes you never resize your unit. With two or more spots, each spot's hand is correlated with the others at 0.28 (measured in DDM, against about 0.5 in standard blackjack), and each extra spot uses about 2.7 more cards per round, so you get fewer rounds at high counts. Spot modelling was checked against a full multi-spot simulation. A round is one deal, whatever the number of spots; with one spot it is the same as a hand. Not modelled: other players at the table and errors. With an estimated true count, playing deviations still follow the exact count.</p>
       </div>
     </section>
   </div>
@@ -286,7 +293,7 @@ const PRESETS=[
   {name:'1-2-4-8, 2×10 at +5', r:[[2,2],[3,4],[4,8],[5,10,2]]},
   {name:'1-3-5-8, 2×10 at +5', r:[[2,3],[3,5],[4,8],[5,10,2]]},
   {name:'Flat', r:[]}];
-const DEF={ver:'V1',decks:6,pen:83.3,dev:'top10',ins:false,insi:3,ramp:[[2,2],[3,4],[4,8],[5,10,2]],
+const DEF={tcm:'exact',ver:'V1',decks:6,pen:83.3,dev:'top10',ins:false,insi:3,ramp:[[2,2],[3,4],[4,8],[5,10,2]],
   exit:true,exitv:-3,exita:2,exitbon:true,exitb:4,wong:false,wongv:1,unit:25,bank:30000,hph:100,trip:10};
 let st=Object.assign({},DEF);
 try{const s=JSON.parse(localStorage.getItem('ddm-calc')||'null'); if(s&&typeof s==='object') st=Object.assign(st,s);}catch(e){}
@@ -336,17 +343,22 @@ function accumulate(P,s,X,A){
       // cards eaten by extra spots in earlier rounds: skip the path rounds those cards would have filled
       while(debt>0&&i<end-1){ const dc=pos[i+1]-pos[i]; if(dc<=0||debt<dc/2) break; debt-=dc; i++; }
       if(pos[i]>=cut) break;
-      const t=tc[i];
+      const tx=tc[i];                                       // exact true count: sets the odds
+      let t=tx;                                             // the count you act on
+      if(s.tcm==='down'||s.tcm==='near'){
+        const rc=Math.round(tx*(NC-pos[i])/52), played=s.tcm==='down'?Math.floor(pos[i]/52):Math.round(pos[i]/52);
+        t=Math.trunc(rc/Math.max(1,s.decks-played));
+      }
       if(s.exit && pos[i]>=exA && pos[i]<exB && t<=s.exitv){ A.left++; break; }
       A.nDeal++; if(s.wong) dN++;
       if(s.wong && t<s.wongv) continue;
       let u=1,ks=1; for(const r of ramp){ if(t>=r[0]){ u=r[1]; ks=r[2]; } }
-      let j=Math.round((t-LO)/ST); j=j<0?0:j>=NB?NB-1:j;
+      let j=Math.round((tx-LO)/ST); j=j<0?0:j>=NB?NB-1:j;
       const dp=Math.min(ev.length-1,Math.floor(pos[i]/52));  // edge at a given count rises the deeper you are: one table per deck dealt
       const evj=ev[dp][j];
       let e=ks*u*evj, v=u*u*va[dp][j]*(ks+ks*(ks-1)*RHO);
-      if(s.ins && t>=s.insi){ const pA=Math.max(0,(4+0.1*t)/52); e+=ks*u*pA*0.5*0.0245*(t-2.93); v+=(ks*u)*(ks*u)*pA*0.5; }
-      if(ks>1) debt+=(ks-1)*xc(t);
+      if(s.ins && t>=s.insi){ const pA=Math.max(0,(4+0.1*tx)/52); e+=ks*u*pA*0.5*0.0245*(tx-2.93); v+=(ks*u)*(ks*u)*pA*0.5; }
+      if(ks>1) debt+=(ks-1)*xc(tx);
       sE+=e; sV+=v; A.nPlay++; if(!s.wong) dN++; A.nHands+=ks; A.sumBet+=ks*u; if(ks*u===top&&ramp.length) A.nTop++;
       A.W[dp*NB+j]+=ks*u;
       const b=binOf(t)+4; A.bn[b]++; A.be[b]+=e; A.bu[b]+=ks*u; A.bedge[b]+=evj;
@@ -560,11 +572,15 @@ function onDecks(key){
   const [a,b,d]=PEN[st.decks]; st.pen=d; st.exita=EXITA[st.decks]; st.exitb={2:1,6:4,8:6}[st.decks];
 }
 function sync(){
-  for(const [id,key] of [['ver','ver'],['decks','decks'],['dev','dev']])
+  for(const [id,key] of [['ver','ver'],['decks','decks'],['dev','dev'],['tcm','tcm']])
     $(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(st[key]))));
   const [a,b]=PEN[st.decks]; st.pen=Math.min(b,Math.max(a,st.pen));
   for(const id of ['pen','penr']){ $(id).min=a; $(id).max=b; $(id).value=st.pen; }
   $('penhint').textContent=`≈ ${nf(st.decks*(1-st.pen/100),2)} decks cut off · range ${a}–${b}% for ${st.decks} decks`;
+  $('tcmhint').textContent={exact:'Running count ÷ the exact decks left, fractions kept.',
+    down:'Decks played rounded down to a whole deck (2.5 played counts as 2), then running count ÷ decks left, cut to a whole number toward zero (+3.25 is +3, −1.7 is −1). The odds still come from the exact cards left.',
+    near:'Decks played rounded to the nearest whole deck (2.5 played counts as 3, 2.4 as 2; never less than 1 deck left), then running count ÷ decks left, cut to a whole number toward zero (+3.25 is +3, −1.7 is −1). The odds still come from the exact cards left.'}[st.tcm]||'';
+
   $('ins').checked=st.ins; $('insi').value=st.insi;
   $('exit').checked=st.exit; $('exitv').value=st.exitv; $('exita').value=st.exita; $('exitbon').checked=!!st.exitbon; $('exitb').value=st.exitb;
   $('wong').checked=st.wong; $('wongv').value=st.wongv;
@@ -587,7 +603,7 @@ let timer=null;
 function go(src){ save(); clearTimeout(timer); timer=setTimeout(()=>{ if(src==='pen'||src==='penr'){ $('pen').value=st.pen; $('penr').value=st.pen; $('penhint').textContent=`≈ ${nf(st.decks*(1-st.pen/100),2)} decks cut off · range ${PEN[st.decks][0]}–${PEN[st.decks][1]}% for ${st.decks} decks`;} render(); },40); }
 
 function init(){
-  seg('ver','ver',v=>v); seg('decks','decks',v=>+v); seg('dev','dev',v=>v);
+  seg('ver','ver',v=>v); seg('decks','decks',v=>+v); seg('dev','dev',v=>v); seg('tcm','tcm',v=>v);
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" class="chip" data-i="${i}">${p.name}</button>`).join('');
   $('presets').querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{st.ramp=PRESETS[+b.dataset.i].r.map(r=>r.slice()); drawRamp(); go();}));
   $('addrow').addEventListener('click',()=>{const L=st.ramp[st.ramp.length-1]||[0,1,1]; st.ramp.push([L[0]+1,L[1]+2,L[2]||1]); drawRamp(); go();});
