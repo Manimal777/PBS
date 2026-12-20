@@ -164,6 +164,13 @@ th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color
         <div class="f"><label for="pen">Penetration (% dealt)</label><input type="number" id="pen" step="0.5"></div>
         <input type="range" id="penr" step="0.5" aria-label="Penetration slider">
         <div class="hint" id="penhint"></div>
+        <div class="lab">True count you bet on</div>
+        <div class="seg" role="group" aria-label="True count method" id="tcm">
+          <button type="button" data-v="exact">Exact</button>
+          <button type="button" data-v="floor">Floored</button>
+          <button type="button" data-v="trunc">Truncated</button>
+        </div>
+        <div class="hint" id="tcmhint"></div>
         <div class="hint">Also assumed: dealer peeks for blackjack, double on any two cards, split to 4 hands, split aces get one card and can't be resplit. Basic strategy for these rules, no deviations or insurance. <span id="he"></span></div>
       </fieldset>
 
@@ -291,7 +298,7 @@ th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color
           <details><summary>Table view</summary><div class="tbl" id="ctable"></div></details>
         </div>
 
-        <p class="note" style="margin-top:14px"><b>How this works.</b> A standard blackjack simulator dealt about 1.2 billion rounds (6 decks) or 0.8 billion (8 decks) for each combination of the rules above (house edges match the published figures, for example 0.40% for 6 decks, stands on soft 17, double after split). At each true count (quarter-point steps), separately for each deck dealt, it recorded the main-bet result and the average cards left in the shoe. Super 4's results at each count were measured directly in another 6.6 billion rounds with real suited cards. Royals are too rare to measure that way, so their chances are worked out exactly from the average cards left at that count (the exact method matches the Wizard of Odds' fixed returns for V1, V2 and the STAX table to four decimals off the top). Super 4 mostly wins when the dealer has blackjack, which is exactly when your main bet loses, so the two bets offset each other a little; that link is included. The tables are replayed over 15,000 (6 decks) or 12,000 (8 decks) sampled shoes, cut at your penetration, with your ramp, Super 4 rule and exit applied. The ± after the win rate is one standard error. <b>Run precise simulation</b> deals fresh shoes for about five seconds. Not modelled: other players at the table, true-count rounding, playing deviations, insurance, and errors.</p>
+        <p class="note" style="margin-top:14px"><b>How this works.</b> A standard blackjack simulator dealt about 1.2 billion rounds (6 decks) or 0.8 billion (8 decks) for each combination of the rules above (house edges match the published figures, for example 0.40% for 6 decks, stands on soft 17, double after split). At each true count (quarter-point steps), separately for each deck dealt, it recorded the main-bet result and the average cards left in the shoe. Super 4's results at each count were measured directly in another 6.6 billion rounds with real suited cards. Royals are too rare to measure that way, so their chances are worked out exactly from the average cards left at that count (the exact method matches the Wizard of Odds' fixed returns for V1, V2 and the STAX table to four decimals off the top). Super 4 mostly wins when the dealer has blackjack, which is exactly when your main bet loses, so the two bets offset each other a little; that link is included. The tables are replayed over 15,000 (6 decks) or 12,000 (8 decks) sampled shoes, cut at your penetration, with your ramp, Super 4 rule and exit applied. The ± after the win rate is one standard error. <b>Run precise simulation</b> deals fresh shoes for about five seconds. Not modelled: other players at the table, playing deviations, insurance, and errors.</p>
       </div>
     </section>
   </div>
@@ -320,7 +327,7 @@ const VERTXT={stax:'STAX (Live! Maryland): flush $300, two pair $200, one colour
   v1:'V1: trips $750, straight $500, flush $400, two pair $300, one colour $100, pair $75, other dealer blackjack $25. Royals pay the meter.',
   v2:'V2: trips $750, straight $400, flush $300, two pair $200, one colour $100, pair $50, other dealer blackjack $25, dealer ace up $10. Royals pay the meter.'};
 const DEF={decks:6,h17:1,bjp:'32',das:true,ls:true,pen:83.3,ver:'stax',mh:1000,md:1000,ms:50000,mp:10000,mx:0,mr:400000,sbet:5,
-  smode:'auto',stc:4,ramp:[],exit:false,exitv:-1,exita:2,exitbon:false,exitb:4,wong:false,wongv:1,unit:15,bank:5000,hph:100,trip:10};
+  tcm:'exact',smode:'auto',stc:4,ramp:[],exit:false,exitv:-1,exita:2,exitbon:false,exitb:4,wong:false,wongv:1,unit:15,bank:5000,hph:100,trip:10};
 let st=Object.assign({},DEF);
 try{const s=JSON.parse(localStorage.getItem('s4-calc')||'null'); if(s&&typeof s==='object') st=Object.assign(st,s);}catch(e){}
 const save=()=>{try{localStorage.setItem('s4-calc',JSON.stringify(st));}catch(e){}};
@@ -384,15 +391,22 @@ function accumulate(P,s,X,A){
     const end=starts[k+1];
     for(let i=starts[k];i<end;i++){
       if(pos[i]>=cut) break;
-      const t=tc[i];
+      const tx=tc[i];                                       // exact true count: sets the odds
+      let t=tx;                                             // the count you act on
+      if(s.tcm!=='exact'){
+        const left=(NC-pos[i])/52, rc=Math.round(tx*left);
+        if(s.tcm==='trunc'){ t=Math.trunc(rc/(s.decks-Math.floor(pos[i]/52))); }   // decks played rounded down, count truncated
+        else { t=Math.floor(rc/left+1e-9); }                                      // exact decks, count floored
+      }
       if(s.exit && pos[i]>=exA && pos[i]<exB && t<=s.exitv){ A.left++; break; }
       A.nDeal++; if(s.wong) dN++;
       if(s.wong && t<s.wongv) continue;
       let u=1; for(const r of ramp){ if(t>=r[0]) u=r[1]; }
-      let j=Math.round((t-LO)/ST); j=j<0?0:j>=NB?NB-1:j;
+      let j=Math.round((tx-LO)/ST); j=j<0?0:j>=NB?NB-1:j;
       const dp=Math.min(L-1,Math.floor(pos[i]/52));
       const es=X.es[dp][j];
-      const side=s.smode==='auto'?es>0:t>=s.stc, w=side?sb:0;
+      let jt=Math.round((t-LO)/ST); jt=jt<0?0:jt>=NB?NB-1:jt;
+      const side=s.smode==='auto'?X.es[dp][jt]>0:t>=s.stc, w=side?sb:0;
       const eM=u*X.em[dp][j], eS=w*es, e=eM+eS;
       const v=Math.max(0,u*u*X.ex2[dp][j]+w*w*X.ey2[dp][j]+2*u*w*X.exy[dp][j]-e*e);
       sE+=e; sV+=v; A.nPlay++; if(!s.wong) dN++;
@@ -635,12 +649,15 @@ function seg(id,key,parse){
   $(id).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{st[key]=parse(b.dataset.v); if(key==='decks'){ st.pen=PEN[st.decks][2]; st.exitb={6:4,8:6}[st.decks]; } sync(); go();}));
 }
 function sync(){
-  for(const [id,key] of [['decks','decks'],['h17','h17'],['bjp','bjp'],['ver','ver'],['smode','smode']])
+  for(const [id,key] of [['decks','decks'],['h17','h17'],['bjp','bjp'],['ver','ver'],['smode','smode'],['tcm','tcm']])
     $(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(st[key]))));
   const [a,b]=PEN[st.decks]; st.pen=Math.min(b,Math.max(a,st.pen));
   for(const id of ['pen','penr']){ $(id).min=a; $(id).max=b; $(id).value=st.pen; }
   $('penhint').textContent=`≈ ${nf(st.decks*(1-st.pen/100),2)} decks cut off · range ${a}–${b}% for ${st.decks} decks`;
   $('das').checked=st.das; $('ls').checked=st.ls;
+  $('tcmhint').textContent={exact:'Running count ÷ the exact decks left, fractions kept.',
+    floor:'Running count ÷ the exact decks left, rounded down to a whole number (+3.9 is +3, −0.2 is −1).',
+    trunc:'Decks played rounded down to a whole deck (2.5 played counts as 2), then the count cut to a whole number toward zero (+3.25 is +3, −1.7 is −1). The odds still come from the exact cards left.'}[st.tcm];
   $('verhint').textContent=VERTXT[st.ver];
   $('m-stax').hidden=st.ver!=='stax'; $('m-v').hidden=st.ver==='stax';
   for(const id of ['mh','md','ms','mp','mx','mr','sbet','stc']) $(id).value=st[id];
@@ -666,7 +683,7 @@ let timer=null;
 function go(src){ save(); clearTimeout(timer); timer=setTimeout(()=>{ if(src==='pen'||src==='penr'){ $('pen').value=st.pen; $('penr').value=st.pen; $('penhint').textContent=`≈ ${nf(st.decks*(1-st.pen/100),2)} decks cut off · range ${PEN[st.decks][0]}–${PEN[st.decks][1]}% for ${st.decks} decks`;} render(); },40); }
 
 function init(){
-  seg('decks','decks',v=>+v); seg('h17','h17',v=>+v); seg('bjp','bjp',v=>v); seg('ver','ver',v=>v); seg('smode','smode',v=>v);
+  seg('decks','decks',v=>+v); seg('h17','h17',v=>+v); seg('bjp','bjp',v=>v); seg('ver','ver',v=>v); seg('smode','smode',v=>v); seg('tcm','tcm',v=>v);
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" class="chip" data-i="${i}">${p.name}</button>`).join('');
   $('presets').querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{st.ramp=PRESETS[+b.dataset.i].r.map(r=>r.slice()); drawRamp(); go();}));
   $('addrow').addEventListener('click',()=>{const L=st.ramp[st.ramp.length-1]||[0,1]; st.ramp.push([L[0]+1,L[1]*2]); drawRamp(); go();});
