@@ -167,8 +167,8 @@ th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color
         <div class="lab">True count you bet on</div>
         <div class="seg" role="group" aria-label="True count method" id="tcm">
           <button type="button" data-v="exact">Exact</button>
-          <button type="button" data-v="floor">Floored</button>
-          <button type="button" data-v="trunc">Truncated</button>
+          <button type="button" data-v="down">Decks rounded down</button>
+          <button type="button" data-v="near">Decks rounded to nearest</button>
         </div>
         <div class="hint" id="tcmhint"></div>
         <div class="hint">Also assumed: dealer peeks for blackjack, double on any two cards, split to 4 hands, split aces get one card and can't be resplit. Basic strategy for these rules, no deviations or insurance. <span id="he"></span></div>
@@ -330,6 +330,7 @@ const DEF={decks:6,h17:1,bjp:'32',das:true,ls:true,pen:83.3,ver:'stax',mh:1000,m
   tcm:'exact',smode:'auto',stc:4,ramp:[],exit:false,exitv:-1,exita:2,exitbon:false,exitb:4,wong:false,wongv:1,unit:15,bank:5000,hph:100,trip:10};
 let st=Object.assign({},DEF);
 try{const s=JSON.parse(localStorage.getItem('s4-calc')||'null'); if(s&&typeof s==='object') st=Object.assign(st,s);}catch(e){}
+if(st.tcm==='trunc') st.tcm='down'; if(st.tcm==='floor') st.tcm='exact';
 const save=()=>{try{localStorage.setItem('s4-calc',JSON.stringify(st));}catch(e){}};
 
 /* ---------------- data ---------------- */
@@ -393,10 +394,9 @@ function accumulate(P,s,X,A){
       if(pos[i]>=cut) break;
       const tx=tc[i];                                       // exact true count: sets the odds
       let t=tx;                                             // the count you act on
-      if(s.tcm!=='exact'){
-        const left=(NC-pos[i])/52, rc=Math.round(tx*left);
-        if(s.tcm==='trunc'){ t=Math.trunc(rc/(s.decks-Math.floor(pos[i]/52))); }   // decks played rounded down, count truncated
-        else { t=Math.floor(rc/left+1e-9); }                                      // exact decks, count floored
+      if(s.tcm==='down'||s.tcm==='near'){
+        const rc=Math.round(tx*(NC-pos[i])/52), played=s.tcm==='down'?Math.floor(pos[i]/52):Math.round(pos[i]/52);
+        t=Math.trunc(rc/Math.max(1,s.decks-played));
       }
       if(s.exit && pos[i]>=exA && pos[i]<exB && t<=s.exitv){ A.left++; break; }
       A.nDeal++; if(s.wong) dN++;
@@ -656,8 +656,8 @@ function sync(){
   $('penhint').textContent=`≈ ${nf(st.decks*(1-st.pen/100),2)} decks cut off · range ${a}–${b}% for ${st.decks} decks`;
   $('das').checked=st.das; $('ls').checked=st.ls;
   $('tcmhint').textContent={exact:'Running count ÷ the exact decks left, fractions kept.',
-    floor:'Running count ÷ the exact decks left, rounded down to a whole number (+3.9 is +3, −0.2 is −1).',
-    trunc:'Decks played rounded down to a whole deck (2.5 played counts as 2), then the count cut to a whole number toward zero (+3.25 is +3, −1.7 is −1). The odds still come from the exact cards left.'}[st.tcm];
+    down:'Decks played rounded down to a whole deck (2.5 played counts as 2), then running count ÷ decks left, cut to a whole number toward zero (+3.25 is +3, −1.7 is −1). The odds still come from the exact cards left.',
+    near:'Decks played rounded to the nearest whole deck (2.5 played counts as 3, 2.4 as 2; never less than 1 deck left), then running count ÷ decks left, cut to a whole number toward zero (+3.25 is +3, −1.7 is −1). The odds still come from the exact cards left.'}[st.tcm]||'';
   $('verhint').textContent=VERTXT[st.ver];
   $('m-stax').hidden=st.ver!=='stax'; $('m-v').hidden=st.ver==='stax';
   for(const id of ['mh','md','ms','mp','mx','mr','sbet','stc']) $(id).value=st[id];
