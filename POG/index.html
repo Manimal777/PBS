@@ -361,7 +361,7 @@ function accumulate(P,s,X,A){
         const rc=Math.round(tx*(NC-pos[i])/52), played=s.tcm==='down'?Math.floor(pos[i]/52):Math.round(pos[i]/52);
         t=Math.trunc(rc/Math.max(1,s.decks-played));
       }
-      if(s.exit && pos[i]>=exA && pos[i]<exB && t>=s.exitv){ A.left++; break; }
+      if(s.exit && pos[i]>0 && pos[i]>=exA && pos[i]<exB && t>=s.exitv){ A.left++; break; }
       A.nDeal++; if(s.wong) dN++;
       if(s.wong && t>s.wongv) continue;
       let u=0; for(const r of ramp){ if(t<=r[0]) u=r[1]; }
@@ -500,6 +500,9 @@ function render(){
   set('pstat',usePrecise?`Precise run: ${nf(r.shoes)} fresh shoes · ${nf(r.nDeal/1e6,1)}M rounds · ±${nf(100*r.se,2)} u/100`
     :`Quick estimate from ${nf(r.shoes)} stored shoes · ±${nf(100*r.se,2)} u/100. A precise run takes about 5 seconds.`);
   $('pbadge').hidden=!usePrecise;
+  if(!(r.nPlay>0)){ $('loading').hidden=true; $('out').hidden=false;
+    for(const id of ['o-u','o-hr','o-n0','o-ror','k-u','k-hr','k-n0','k-ror']) set(id,'–');
+    set('o-u2','No rounds are played with these settings: the exit or back-count rule ends every shoe before the first bet.'); return; }
   const mu=r.mu, vh=r.vh, pos=mu>0;
   const N0=pos?vh/mu/mu:Infinity, K=pos?vh/mu:Infinity, Bu=st.bank/U;
   const ror=pos?Math.exp(-2*Bu/K):1;
